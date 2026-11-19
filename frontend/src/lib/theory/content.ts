@@ -17,7 +17,7 @@ export type Timbre = "normal" | "bright" | "warm";
 export type EventKind =
   | "pluck" // guitar note (use the app's guitar voice)
   | "bass" // bass note (warm pluck + sub)
-  | "organ" // pure sine tone, no pluck (only the timbre demo)
+  | "organ" // old sine demo; the player sounds it as guitar through the amp
   | "kick"
   | "snare"
   | "hat"
@@ -161,7 +161,6 @@ function strum(ev: TheoryEvent[], notes: number[], beat: number, beats: number, 
 type FretStep = [number | number[], number, number?]; // dot index (or indices = chord), beats, velocity
 interface FretOpts {
   timbre?: Timbre;
-  organ?: boolean;
   from?: number;
   to?: number;
   muted?: StringNo[];
@@ -178,7 +177,7 @@ export function fretExample(label: string, sub: string, dots: FretDot[], script:
     ids.forEach((i, k) => {
       const off = ids.length > 1 ? k * (o.strumBeats ?? 0.06) : 0;
       events.push({
-        kind: o.organ ? "organ" : "pluck",
+        kind: "pluck",
         midi: dots[i].midi,
         beat: t + off,
         beats: Math.max(beats - off, 0.25),
@@ -585,15 +584,15 @@ export const TERMS: Record<string, TheoryTerm> = {
   },
   timbre: {
     id: "timbre", name: "Timbre", lane: "colour",
-    short: "The colour of a sound. It's why a guitar and a piano differ on the same note.",
+    short: "The colour of a sound. Same note, different pickup, different colour.",
     body: "Timbre comes from the mix of overtones in a sound. On guitar you shape it by where you pick, which pickup you use, and effects like distortion. Bright tones cut through a band; warm tones sit behind it.",
     guitar: "Pick near the bridge for bright and twangy, near the neck for warm and round.",
     glossaryExample: "Bridge pick vs neck pick", relates: ["arrangement", "texture"], tour: [0, 2],
-    narration: "Timbre is the colour of a sound. Picked near the bridge, these notes sound bright. As a pure tone with no pluck, the same notes sound like an organ.",
+    narration: "Timbre is the colour of a sound. Picked near the bridge, these notes sound bright. Near the neck, the same notes on the same guitar sound warm.",
     examples: [
       fretExample("Bright: pick near the bridge", "Sharp and twangy. Cuts through.", TIMBRE_DOTS, TIMBRE_SCRIPT, 100, { timbre: "bright" }),
-      fretExample("Warm: pick near the neck", "Round and soft.", TIMBRE_DOTS, TIMBRE_SCRIPT, 100, { timbre: "warm" }),
-      fretExample("Pure tone: no pluck", "The same notes with no attack. Sounds like an organ.", TIMBRE_DOTS, TIMBRE_SCRIPT, 100, { organ: true }),
+      fretExample("Standard pick", "Between neck and bridge. The usual electric-guitar colour.", TIMBRE_DOTS, TIMBRE_SCRIPT, 100, { timbre: "normal" }),
+      fretExample("Warm: pick near the neck", "Round and soft. Same guitar, same amp.", TIMBRE_DOTS, TIMBRE_SCRIPT, 100, { timbre: "warm" }),
     ],
   },
   dynamics: {

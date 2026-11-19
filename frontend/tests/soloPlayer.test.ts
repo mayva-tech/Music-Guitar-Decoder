@@ -71,7 +71,7 @@ describe("theory player lead line", () => {
     const lick = LICKS_BY_ID["t-double"]!;
     const p = getTheoryPlayer().play(lickExample(lick), () => undefined, { lead: lick.notes, leadTone: "clean" });
     await until(() => leadCalls.length === lick.notes.length);
-    expect(created.distortion).toBe(2);
+    expect(created.distortion).toBe(1);
     // Notes 0 and 1 share a beat (E+A double stop): they must not use the same voice.
     expect(leadCalls[0]!.at).toBe(leadCalls[1]!.at);
     expect(leadCalls[0]!.synth).not.toBe(leadCalls[1]!.synth);
@@ -106,10 +106,15 @@ describe("theory player lead line", () => {
     const plain = getTheoryPlayer().play(lickExample(lick), () => undefined);
     await until(() => drawSchedules.length > 0);
     const monoPlain = created.mono;
+    const distPlain = created.distortion;
+    // Every guitar part, including a backing strum with no lead line, goes through the one amp.
+    expect(distPlain).toBe(1);
+    // Bass is the only monosynth until a lead line asks for lead voices.
+    expect(monoPlain).toBe(1);
     getTheoryPlayer().stop();
     await plain;
     const p = getTheoryPlayer().play(lickExample(lick), () => undefined, { lead: lick.notes, leadTone: "crunch" });
-    await until(() => created.distortion > 0);
+    await until(() => created.mono > monoPlain && created.distortion > distPlain);
     expect(created.mono).toBeGreaterThan(monoPlain);
     getTheoryPlayer().stop();
     await p;

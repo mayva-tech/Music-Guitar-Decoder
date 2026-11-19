@@ -1,14 +1,15 @@
 /**
  * Plays TheoryExample events through Tone, lighting visuals via onHighlight.
- * Uses the app guitar/bass/drum voices where possible; organ is a plain sine.
+ * Guitar (lead, chords, single notes) goes through the saved amp. Bass and drums are the shared band.
  */
 import {
-  ampSignature, DEFAULT_AMP, driveFromAmp, knobToDb, masterDb, muteFromAmp, normalizeAmp, spaceFromAmp, type AmpKnobs,
+  ampSignature, masterDb, muteFromAmp, normalizeAmp, type AmpKnobs,
 } from "@/lib/audio/amp";
+import { buildGuitarAmp, ensureSavedBand, mountBass, savedBand } from "@/lib/audio/band";
 import { getEngine, loadTone, playLead } from "@/lib/audio/engine";
 import { mountAcousticHit, type AcousticHit } from "@/lib/audio/acousticDrums";
 import { mountStrings, type LeadSynth, type PolyVoice } from "@/lib/audio/electricStrings";
-import { DEFAULT_LEAD_TONE, type LeadTone } from "@/lib/audio/leadTone";
+import { type LeadTone } from "@/lib/audio/leadTone";
 import { articulation, palmMuteGate, withPalmMute } from "@/lib/audio/timeline";
 import { midiToFreq } from "@/lib/music/theory";
 import { TONES, warmToneKind, type WarmToneKind } from "@/lib/audio/guitarTone";
@@ -26,7 +27,7 @@ export interface PlayOptions {
   lead?: PlayableNote[];
   /** Amp tone for the lead voice (clean / crunch / distortion / wah / blues). */
   leadTone?: LeadTone;
-  /** Amp knobs (0–10). Defaults to a neutral centre if omitted. */
+  /** Amp knobs (0–10). Defaults to the amp saved in settings. */
   amp?: AmpKnobs;
   /** Reschedule the example back to back until stop(). */
   loop?: boolean;
@@ -57,7 +58,10 @@ interface Kit {
   pluckWarm: PolyVoice;
   pluckNormal: PolyVoice;
   bass: import("tone").MonoSynth;
-  organ: import("tone").MonoSynth;
+  /** Every guitar voice sums here, then the saved amp. */
+  guitarSend: import("tone").Gain;
+  ampFx: { dispose(): unknown }[];
+  ampSig: string;
   kick: HitVoice;
   snare: HitVoice;
   hat: HitVoice;
@@ -85,109 +89,32 @@ interface LeadRig {
   pools: Record<"bass" | "g", LeadVoice[]>;
 }
 
+/** Connect every guitar voice to the one amp. Rebuilt when the saved (or page) amp changes. */
+function ensureAmp(Tone: ToneMod, kit: Kit, tone: LeadTone, ampIn?: AmpKnobs): void {
+  const amp = normalizeAmp(ampIn);
+  const sig = ampSignature(tone, amp);
+  if (kit.ampSig === sig) return;
+  for (const n of kit.ampFx) {
+    try { n.dispose(); } catch { /* already gone */ }
+  }
+  kit.ampFx = [];
+  try { kit.guitarSend.disconnect(); } catch { /* nothing connected yet */ }
+  const keep = <N extends { dispose(): unknown }>(n: N) => (kit.ampFx.push(n), n);
+  const input = buildGuitarAmp(Tone, kit.bus, tone, amp, keep);
+  kit.guitarSend.connect(input);
+  kit.ampSig = sig;
+}
+
 function buildLeadRig(Tone: ToneMod, kit: Kit, tone: LeadTone, ampIn?: AmpKnobs): LeadRig {
-  const amp = normalizeAmp(ampIn ?? DEFAULT_AMP);
-  const drive = driveFromAmp(tone, amp);
+  const amp = normalizeAmp(ampIn);
   const keep = <N extends { dispose(): unknown }>(n: N) => (kit.fx.push(n), n);
-  const bassDb = knobToDb(amp.bass, 9);
-  const midDb = knobToDb(amp.mid, 8);
-  const trebleDb = knobToDb(amp.treble, 8);
-  const presenceDb = knobToDb(amp.presence, 8);
-  const space = spaceFromAmp(amp);
-
-  const chain = (lpHz: number, hpHz: number): import("tone").InputNode => {
-    const cabHp = tone === "distortion" ? Math.max(hpHz, 200) : hpHz;
-    const cabLp = tone === "blues"
-      ? lpHz * 0.78
-      : tone === "distortion"
-        ? Math.min(lpHz * 0.42, 2200)
-        : Math.min(lpHz * (0.85 + (amp.treble / 10) * 0.35), 4800);
-    const hp = keep(new Tone.Filter(cabHp, "highpass"));
-    const lp = keep(new Tone.Filter({
-      type: "lowpass",
-      frequency: cabLp,
-      rolloff: tone === "distortion" ? -24 : -12,
-    }));
-    // Tone stack after the cab.
-    const bass = keep(new Tone.Filter({ type: "peaking", frequency: 160, Q: 0.7, gain: 2.5 + bassDb }));
-    const mid = keep(new Tone.Filter({ type: "peaking", frequency: 560, Q: 0.85, gain: (tone === "distortion" ? -1.5 : 1.5) + midDb }));
-    const treble = keep(new Tone.Filter({ type: "peaking", frequency: 2400, Q: 0.8, gain: trebleDb }));
-    const presence = keep(new Tone.Filter({ type: "peaking", frequency: 3600, Q: 0.9, gain: (tone === "clean" ? -2 : 1) + presenceDb }));
-
-    // Time FX after the amp: delay (with feedback) → reverb → bus.
-    const delay = keep(new Tone.FeedbackDelay({
-      delayTime: space.delayTime,
-      feedback: space.feedback,
-      wet: space.delayWet,
-    }));
-    const reverb = keep(new Tone.Freeverb({
-      roomSize: space.roomSize,
-      dampening: space.dampening,
-    }));
-    reverb.wet.value = space.reverbWet;
-
-    hp.connect(lp);
-    lp.connect(bass);
-    bass.connect(mid);
-    mid.connect(treble);
-    treble.connect(presence);
-    const intoFx = (() => {
-      if (tone === "distortion") {
-        const scoop = keep(new Tone.Filter({ type: "notch", frequency: 700, Q: 1.0 }));
-        presence.connect(scoop);
-        return scoop;
-      }
-      return presence;
-    })();
-    intoFx.connect(delay);
-    delay.connect(reverb);
-    reverb.connect(kit.bus);
-
-    const pre = keep(new Tone.Gain(drive.pre));
-    const dist = keep(new Tone.Distortion({ distortion: drive.distortion, oversample: "4x" }));
-    const post = keep(new Tone.Gain(drive.post));
-    pre.connect(dist);
-
-    if (tone === "distortion" && drive.stage2 != null && drive.stage3 != null) {
-      const midG = keep(new Tone.Gain(2.4));
-      const dist2 = keep(new Tone.Distortion({ distortion: drive.stage2, oversample: "4x" }));
-      const mid2 = keep(new Tone.Gain(2.0));
-      const dist3 = keep(new Tone.Distortion({ distortion: drive.stage3, oversample: "4x" }));
-      dist.connect(midG);
-      midG.connect(dist2);
-      dist2.connect(mid2);
-      mid2.connect(dist3);
-      dist3.connect(post);
-    } else {
-      dist.connect(post);
-    }
-
-    if (tone === "wah") {
-      const wah = keep(new Tone.AutoWah({
-        baseFrequency: 120,
-        octaves: 5.5,
-        sensitivity: -28,
-        Q: 5.5,
-        gain: 1.6,
-        follower: 0.12,
-      }));
-      wah.wet.value = 0.85;
-      post.connect(wah);
-      wah.connect(hp);
-      return pre;
-    }
-
-    post.connect(hp);
-    return pre;
-  };
-
   const vol = masterDb(tone, amp);
-  // The guitar itself: string samples into the amp. Oscillators only when there is no audio context.
   const strings = mountStrings(Tone);
-  const mk = (opts: typeof TONES.lead, lpHz: number, hpHz: number): LeadVoice[] => {
-    const dest = chain(lpHz, hpHz);
+  const mk = (opts: typeof TONES.lead): LeadVoice[] => {
     return [0, 1].map(() => {
-      const synth: LeadSynth = keep(strings ? strings.lead(dest, { release: 0.07 }) : new Tone.MonoSynth(opts).connect(dest));
+      const synth: LeadSynth = keep(
+        strings ? strings.lead(kit.guitarSend, { release: 0.07 }) : new Tone.MonoSynth(opts).connect(kit.guitarSend),
+      );
       // A string keeps ringing where the oscillator pluck faded fast, so it sits 2 dB lower to
       // leave the same headroom over drums and bass.
       synth.volume.value = strings ? vol - 2 : vol;
@@ -198,8 +125,8 @@ function buildLeadRig(Tone: ToneMod, kit: Kit, tone: LeadTone, ampIn?: AmpKnobs)
     tone,
     signature: ampSignature(tone, amp),
     pools: {
-      bass: mk(TONES.leadLow, 3600, 80),
-      g: mk(TONES.leadG, 4000, 75),
+      bass: mk(TONES.leadLow),
+      g: mk(TONES.leadG),
     },
   };
 }
@@ -222,37 +149,31 @@ function buildKit(Tone: ToneMod): Kit {
   // Shared bus so stop can fade to silence instead of hard-cutting disposed nodes.
   const bus = keep(new Tone.Gain(1).toDestination());
 
-  // Chord / scale plucks are electric guitar strings (string model samples). Without an audio
-  // context the oscillator plucks stand in, behind the darker cab they needed.
+  // All guitar sums here. ensureAmp connects this to the saved amp on every play.
+  const guitarSend = keep(new Tone.Gain(1));
   const strings = mountStrings(Tone);
-  // Clean guitar speaker: top rolled off above ~5 kHz, some body, upper-mid bite so strings ring.
-  const pluckCab = (lpHz: number, biteDb: number) => {
-    const hp = keep(new Tone.Filter(75, "highpass"));
+  // Pickup colour before the amp, so a bright lesson note and a warm one still differ.
+  const color = (lpHz: number, biteDb: number) => {
     const lp = keep(new Tone.Filter({ type: "lowpass", frequency: lpHz, rolloff: -12 }));
-    const body = keep(new Tone.Filter({ type: "peaking", frequency: 180, Q: 0.7, gain: strings ? 2.5 : 4.5 }));
-    const punch = keep(new Tone.Filter({ type: "peaking", frequency: 520, Q: 0.85, gain: strings ? 1 : 3.8 }));
-    const tin = strings
-      ? keep(new Tone.Filter({ type: "peaking", frequency: 2600, Q: 0.9, gain: biteDb }))
-      : keep(new Tone.Filter({ type: "peaking", frequency: 3100, Q: 1.1, gain: -5.5 }));
-    hp.chain(lp, body, punch, tin, bus);
-    return hp;
+    const bite = keep(new Tone.Filter({ type: "peaking", frequency: 2600, Q: 0.9, gain: biteDb }));
+    lp.connect(bite);
+    bite.connect(guitarSend);
+    return lp;
   };
-  const pluckCabIn = pluckCab(strings ? 5000 : 4000, 2);
 
   let pluckNormal: PolyVoice;
   let pluckBright: PolyVoice;
   let pluckWarm: PolyVoice;
   if (strings) {
-    // Same string, three pickup settings: normal, bridge (brighter), neck (rounder).
-    pluckNormal = strings.poly(pluckCabIn, { release: 0.3 });
-    pluckBright = strings.poly(pluckCab(5600, 4), { release: 0.3 });
-    pluckWarm = strings.poly(pluckCab(3400, 0), { release: 0.3 });
+    pluckNormal = strings.poly(color(5000, 2), { release: 0.3 });
+    pluckBright = strings.poly(color(5600, 5), { release: 0.3 });
+    pluckWarm = strings.poly(color(3200, -2), { release: 0.3 });
   } else {
     pluckNormal = new Tone.PolySynth({
       voice: Tone.MonoSynth,
       options: TONES.melodyG,
       maxPolyphony: 16,
-    }).connect(pluckCabIn);
+    }).connect(color(5000, 2));
     pluckBright = new Tone.PolySynth({
       voice: Tone.MonoSynth,
       options: {
@@ -260,32 +181,19 @@ function buildKit(Tone: ToneMod): Kit {
         filterEnvelope: { ...TONES.melodyG.filterEnvelope, baseFrequency: 560, octaves: 2.7 },
       },
       maxPolyphony: 12,
-    }).connect(pluckCabIn);
+    }).connect(color(5600, 5));
     pluckWarm = new Tone.PolySynth({
       voice: Tone.MonoSynth,
       options: TONES.melodyLow,
       maxPolyphony: 12,
-    }).connect(pluckCabIn);
+    }).connect(color(3200, -2));
   }
   // Guitar plucks quieter than bass so the root line reads clearly.
-  pluckNormal.volume.value = -12;
-  pluckBright.volume.value = -12;
-  pluckWarm.volume.value = -11;
+  pluckNormal.volume.value = -8;
+  pluckBright.volume.value = -8;
+  pluckWarm.volume.value = -8;
 
-  const bass = new Tone.MonoSynth({
-    oscillator: { type: "sawtooth" },
-    filter: { Q: 0.7, type: "lowpass" },
-    filterEnvelope: { attack: 0.01, decay: 0.2, sustain: 0.2, baseFrequency: 80, octaves: 1.5 },
-    envelope: { attack: 0.01, decay: 0.2, sustain: 0.5, release: 0.2 },
-  }).connect(bus);
-  bass.volume.value = -4;
-
-  const organ = new Tone.MonoSynth({
-    oscillator: { type: "sine" },
-    envelope: { attack: 0.02, decay: 0.05, sustain: 0.7, release: 0.15 },
-    filterEnvelope: { attack: 0.01, decay: 0.1, sustain: 0.5, baseFrequency: 800, octaves: 1 },
-  }).connect(bus);
-  organ.volume.value = -12;
+  const bass = mountBass(Tone, bus, -4);
 
   // Acoustic one-shots when the audio context exists; synth fallback keeps tests countable.
   const hit = (kind: AcousticHit, db: number, fallback: () => HitVoice): HitVoice =>
@@ -378,16 +286,17 @@ function buildKit(Tone: ToneMod): Kit {
   });
 
   return {
-    bus, pluckBright, pluckWarm, pluckNormal, bass, organ, kick, snare, hat, click,
+    bus, pluckBright, pluckWarm, pluckNormal, bass, guitarSend, ampFx: [], ampSig: "",
+    kick, snare, hat, click,
     ohat, ride, ridePing, rim, crash, lead: null, fx,
   };
 }
 
 function disposeKit(kit: Kit) {
   for (const x of [
-    kit.pluckBright, kit.pluckWarm, kit.pluckNormal, kit.bass, kit.organ,
+    kit.pluckBright, kit.pluckWarm, kit.pluckNormal, kit.bass, kit.guitarSend,
     kit.kick, kit.snare, kit.hat, kit.click,
-    kit.ohat, kit.ride, kit.ridePing, kit.rim, kit.crash, ...kit.fx,
+    kit.ohat, kit.ride, kit.ridePing, kit.rim, kit.crash, ...kit.fx, ...kit.ampFx,
   ]) {
     try { x.dispose(); } catch { /* ignore */ }
   }
@@ -414,7 +323,6 @@ function softDisposeKit(Tone: ToneMod, kit: Kit) {
       kit.pluckWarm.releaseAll();
       kit.pluckNormal.releaseAll();
       kit.bass.triggerRelease();
-      kit.organ.triggerRelease();
     } catch { /* ignore */ }
     try { disposeKit(kit); } catch { /* ignore */ }
   }, Math.ceil(STOP_FADE_SEC * 1000) + 40);
@@ -427,7 +335,7 @@ function pluckFor(kit: Kit, timbre?: Timbre) {
 }
 
 /** Bump when kit levels / voices change so a live session rebuilds. */
-const KIT_GEN = 11;
+const KIT_GEN = 12;
 
 class TheoryPlayerImpl implements TheoryPlayer {
   private kit: Kit | null = null;
@@ -491,12 +399,16 @@ class TheoryPlayerImpl implements TheoryPlayer {
     this.onHighlight = onHighlight;
     await this.ensure();
     if (this.run !== myRun) return;
+    await ensureSavedBand();
+    if (this.run !== myRun) return;
     const Tone = this.Tone!;
     const kit = this.kit!;
 
     const lead = opts?.lead && opts.lead.length ? [...opts.lead].sort((a, b) => a.start_beat - b.start_beat) : null;
-    const wantTone = opts?.leadTone ?? DEFAULT_LEAD_TONE;
-    const wantAmp = normalizeAmp(opts?.amp ?? DEFAULT_AMP);
+    const band = savedBand();
+    const wantTone = opts?.leadTone ?? band.tone;
+    const wantAmp = normalizeAmp(opts?.amp ?? band.amp);
+    ensureAmp(Tone, kit, wantTone, wantAmp);
     const wantSig = ampSignature(wantTone, wantAmp);
     if (lead && (!kit.lead || kit.lead.signature !== wantSig)) {
       try { kit.lead = buildLeadRig(Tone, kit, wantTone, wantAmp); } catch { kit.lead = null; }
@@ -550,18 +462,17 @@ class TheoryPlayerImpl implements TheoryPlayer {
       scheduleHl(e.highlight, at, e.beats);
       try {
         switch (e.kind) {
-          case "pluck": {
+          case "pluck":
+          case "organ": {
+            // "organ" events are the old sine demo. They play as guitar through the amp.
             if (e.midi == null) break;
             const kind = warmToneKind(undefined, e.midi);
-            const synth = pluckFor(kit, e.timbre ?? (kind === "bass" ? "warm" : "normal"));
+            const synth = pluckFor(kit, e.kind === "organ" ? "normal" : (e.timbre ?? (kind === "bass" ? "warm" : "normal")));
             synth.triggerAttackRelease(midiToFreq(e.midi), dur, at, vel);
             break;
           }
           case "bass":
             if (e.midi != null) kit.bass.triggerAttackRelease(midiToFreq(e.midi), dur, at, vel);
-            break;
-          case "organ":
-            if (e.midi != null) kit.organ.triggerAttackRelease(midiToFreq(e.midi), dur, at, vel);
             break;
           case "kick":
             kit.kick.triggerAttackRelease(38, Math.min(0.32, dur), at, vel);

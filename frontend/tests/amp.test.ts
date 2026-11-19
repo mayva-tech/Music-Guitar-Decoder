@@ -49,6 +49,17 @@ describe("amp knobs", () => {
       .toBeGreaterThan(masterDb("clean", { ...AMP_PRESETS.clean, master: 0 }));
   });
 
+  it("raises breakup with the gain knob and turns makeup down so loudness stays put", () => {
+    const low = driveFromAmp("crunch", { ...AMP_PRESETS.crunch, gain: 0 });
+    const high = driveFromAmp("crunch", { ...AMP_PRESETS.crunch, gain: 10 });
+    expect(high.emphasis).toBeGreaterThan(low.emphasis + 4);
+    expect(high.post).toBeLessThan(low.post);
+    // Gain does not move the volume. Master does, and it ignores the gain knob.
+    const amp = AMP_PRESETS.crunch;
+    expect(masterDb("crunch", amp)).toBe(masterDb("crunch", { ...amp, gain: 10 }));
+    expect(driveFromAmp("distortion", AMP_PRESETS.distortion).emphasis).toBeGreaterThan(12);
+  });
+
   it("keeps distortion output level near the other tones", () => {
     const dist = masterDb("distortion", AMP_PRESETS.distortion);
     const crunch = masterDb("crunch", AMP_PRESETS.crunch);

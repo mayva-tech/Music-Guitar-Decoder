@@ -1,9 +1,10 @@
 // Tone.js playback of a Schedule. Melody / solo / lead / rhythm are electric guitar strings
-// (electricStrings.ts: a string model rendered to samples). Without an audio context the old
-// oscillator plucks stand in. Drums are kick-forward.
+// through the saved amp (band.ts). Bass is the shared bass voice. Drums are the acoustic kit.
+// Without an audio context the old oscillator plucks stand in.
 import type { Articulation, Schedule, TrackName, TrackToggles } from "./timeline";
 import { midiToFreq } from "../music/theory";
 import { mountAcousticHit, type AcousticHit } from "./acousticDrums";
+import { buildGuitarAmp, ensureSavedBand, mountBass, savedBand } from "./band";
 import { mountStrings, type LeadSynth, type PolyVoice } from "./electricStrings";
 import { isBassStringMidi, TONES, warmToneKind, type WarmToneKind } from "./guitarTone";
 
@@ -54,30 +55,12 @@ interface Voices {
 }
 
 /**
- * Voice graph aligned with the Theory player: synth → light cab → channel.
- * No Distortion / multi-band EQ — those cracked note edges and overloaded the
- * audio thread so Learn / riff playback staggered and cut out.
+ * Guitar tracks sum into one amp (mounted separately). Bass and drums keep their own channels.
  */
 function buildVoices(Tone: ToneModule, ch: Record<TrackName, InstanceType<T["Channel"]>>): Voices {
   const fx: { dispose(): unknown }[] = [];
   const keep = <N extends { dispose(): unknown }>(n: N) => (fx.push(n), n);
   const strings = mountStrings(Tone);
-  // Guitar speaker for the string voices: rolls off above 5 kHz, a little body, and the upper-mid
-  // bite that makes a string ring. The oscillator fallback keeps its darker cab (it needed the
-  // 3 kHz cut to stop sounding tinny).
-  const cab = (lpHz: number, dest: import("tone").InputNode, hpHz = 75) => {
-    const hp = keep(new Tone.Filter(hpHz, "highpass"));
-    const lp = keep(new Tone.Filter({
-      type: "lowpass", frequency: strings ? Math.min(lpHz * 1.3, 5200) : Math.min(lpHz, 4200), rolloff: -12,
-    }));
-    const body = keep(new Tone.Filter({ type: "peaking", frequency: 180, Q: 0.7, gain: strings ? 2.5 : 4.5 }));
-    const punch = keep(new Tone.Filter({ type: "peaking", frequency: 520, Q: 0.85, gain: strings ? 1 : 3.8 }));
-    const tin = strings
-      ? keep(new Tone.Filter({ type: "peaking", frequency: 2600, Q: 0.9, gain: 2 }))
-      : keep(new Tone.Filter({ type: "peaking", frequency: 3100, Q: 1.1, gain: -5.5 }));
-    hp.chain(lp, body, punch, tin, dest);
-    return hp;
-  };
   const poly = (dest: import("tone").InputNode, opts: typeof TONES.melody, maxPolyphony: number, db: number, release: number): PolyPluck =>
     strings
       ? strings.poly(dest, { db, release })
@@ -95,52 +78,38 @@ function buildVoices(Tone: ToneModule, ch: Record<TrackName, InstanceType<T["Cha
     return { synth, last: -1 };
   };
 
-  const melodyIn = cab(4200, ch.melody);
-  const melodyLowIn = cab(3600, ch.melody, 90);
-  const melodyGIn = cab(4000, ch.melody, 85);
-  const melody = poly(melodyIn, TONES.melody, 48, -4, 0.5);
-  const melodyLow = poly(melodyLowIn, TONES.melodyLow, 32, -4, 0.5);
-  const melodyG = poly(melodyGIn, TONES.melodyG, 48, -4, 0.5);
+  // Track channels are mute switches into the shared amp. Level sits on the voice.
+  const melody = poly(ch.melody, TONES.melody, 48, -4, 0.5);
+  const melodyLow = poly(ch.melody, TONES.melodyLow, 32, -4, 0.5);
+  const melodyG = poly(ch.melody, TONES.melodyG, 48, -4, 0.5);
 
-  // Solo / lead / rhythm: same clean path as melody (no waveshaper).
-  const soloIn = cab(4000, ch.solo);
-  const soloLowIn = cab(3400, ch.solo, 90);
-  const soloGIn = cab(3800, ch.solo, 85);
-  const solo = poly(soloIn, TONES.solo, 48, -4, 0.3);
-  const soloLow = poly(soloLowIn, TONES.soloLow, 32, -4, 0.3);
-  const soloG = poly(soloGIn, TONES.soloG, 48, -4, 0.3);
+  const solo = poly(ch.solo, TONES.solo, 48, -4, 0.3);
+  const soloLow = poly(ch.solo, TONES.soloLow, 32, -4, 0.3);
+  const soloG = poly(ch.solo, TONES.soloG, 48, -4, 0.3);
 
-  const leadIn = cab(4100, ch.lead);
-  const leadLowIn = cab(3500, ch.lead, 90);
-  const leadGIn = cab(3900, ch.lead, 85);
-  const lead = mono(leadIn, TONES.lead, -4);
-  const leadLow = mono(leadLowIn, TONES.leadLow, -4);
-  const leadG = mono(leadGIn, TONES.leadG, -4);
+  const lead = mono(ch.lead, TONES.lead, -4);
+  const leadLow = mono(ch.lead, TONES.leadLow, -4);
+  const leadG = mono(ch.lead, TONES.leadG, -4);
 
-  const rhythmIn = cab(3800, ch.backing, 100);
-  // Rhythm chords ring for their whole length now, so they sit further back than the short plucks did.
-  const backing = poly(rhythmIn, TONES.backing, 32, -9, 0.12);
+  // Rhythm chords ring for their whole length, so they sit further back than the melody.
+  const backing = poly(ch.backing, TONES.backing, 32, -9, 0.12);
 
   // Short same-register attack layer — pick weight without a bass-guitar sub.
   const punch = {
-    melody: makePunch(melodyLowIn, -16),
-    solo: makePunch(soloLowIn, -15),
-    lead: makePunch(leadLowIn, -15),
-    backing: makePunch(rhythmIn, -18),
+    melody: makePunch(ch.melody, -16),
+    solo: makePunch(ch.solo, -15),
+    lead: makePunch(ch.lead, -15),
+    backing: makePunch(ch.backing, -18),
   };
   const punchG = {
-    melody: makePunch(melodyGIn, -17),
-    solo: makePunch(soloGIn, -16),
-    lead: makePunch(leadGIn, -16),
+    melody: makePunch(ch.melody, -17),
+    solo: makePunch(ch.solo, -16),
+    lead: makePunch(ch.lead, -16),
   };
 
   const bassLp = keep(new Tone.Filter({ type: "lowpass", frequency: 900, rolloff: -24 }));
   bassLp.connect(ch.bass);
-  const bass = new Tone.MonoSynth({
-    oscillator: { type: "sawtooth" }, filter: { Q: 0.7, type: "lowpass" },
-    filterEnvelope: { attack: 0.01, decay: 0.22, sustain: 0.15, baseFrequency: 80, octaves: 1.6 },
-    envelope: { attack: 0.01, decay: 0.25, sustain: 0.7, release: 0.28 },
-  }).connect(bassLp);
+  const bass = mountBass(Tone, bassLp, 0);
 
   // Acoustic kit one-shots. Synth fallback is only for environments without an audio context.
   const drum = (kind: AcousticHit, db: number, fallback: () => HitVoice): HitVoice =>
@@ -273,7 +242,7 @@ export function playableEvents(events: Schedule["events"]): Schedule["events"] {
 }
 
 /** Bump when the output graph changes so a stale silent bus is rebuilt. */
-const GRAPH_GEN = 21;
+const GRAPH_GEN = 22;
 const ENGINE_STOP_FADE_SEC = 0.12;
 
 export class PlaybackEngine {
@@ -283,6 +252,10 @@ export class PlaybackEngine {
   private master: InstanceType<T["Limiter"]> | null = null;
   private outBus: InstanceType<T["Gain"]> | null = null;
   private voices: Voices | null = null;
+  private guitarSum: InstanceType<T["Gain"]> | null = null;
+  private ampTrim: InstanceType<T["Gain"]> | null = null;
+  private ampFx: { dispose(): unknown }[] = [];
+  private ampSig = "";
   private graphGen = 0;
   private startedAt = 0;
   private playing = false;
@@ -303,8 +276,17 @@ export class PlaybackEngine {
       try {
         if (this.channels) Object.values(this.channels).forEach((c) => c.dispose());
       } catch { /* ignore */ }
+      for (const n of this.ampFx) {
+        try { n.dispose(); } catch { /* already gone */ }
+      }
+      try { this.guitarSum?.dispose(); } catch { /* already gone */ }
+      try { this.ampTrim?.dispose(); } catch { /* already gone */ }
       this.voices = null;
       this.channels = null;
+      this.guitarSum = null;
+      this.ampTrim = null;
+      this.ampFx = [];
+      this.ampSig = "";
       this.room = null;
       this.master = null;
       this.outBus = null;
@@ -318,11 +300,39 @@ export class PlaybackEngine {
         c.volume.value = db;
         return c;
       };
-      // Guitar buses quieter; bass sits up so the root line cuts through.
-      this.channels = { melody: mk(-13), solo: mk(-13), lead: mk(-14), backing: mk(-17), bass: mk(-5), drums: mk(-10), click: mk(-10, false) };
+      // Guitar tracks only mute here. They sum into one amp, then a trim brings the mix back down.
+      this.guitarSum = new Tone.Gain(1);
+      this.ampTrim = new Tone.Gain(10 ** (-12 / 20)).connect(this.room);
+      const mkGuitar = () => {
+        const c = new Tone.Channel().connect(this.guitarSum!);
+        c.volume.value = 0;
+        return c;
+      };
+      this.channels = {
+        melody: mkGuitar(), solo: mkGuitar(), lead: mkGuitar(), backing: mkGuitar(),
+        bass: mk(-5), drums: mk(-10), click: mk(-10, false),
+      };
       this.graphGen = GRAPH_GEN;
     }
     if (!this.voices) this.voices = buildVoices(Tone, this.channels);
+    await ensureSavedBand();
+    this.mountAmp();
+  }
+
+  /** Guitar → the amp saved in settings. Rebuilt when that amp changes. */
+  private mountAmp() {
+    if (!this.Tone || !this.guitarSum || !this.ampTrim) return;
+    const band = savedBand();
+    if (this.ampSig === band.signature) return;
+    for (const n of this.ampFx) {
+      try { n.dispose(); } catch { /* already gone */ }
+    }
+    this.ampFx = [];
+    try { this.guitarSum.disconnect(); } catch { /* not connected yet */ }
+    const keep = <N extends { dispose(): unknown }>(n: N) => (this.ampFx.push(n), n);
+    const input = buildGuitarAmp(this.Tone, this.ampTrim, band.tone, band.amp, keep);
+    this.guitarSum.connect(input);
+    this.ampSig = band.signature;
   }
 
   /** Open the output bus fully (after a soft stop fade). */

@@ -147,11 +147,11 @@ export const chordLayer = (style: "block" | "beats" | "waltz" = "block"): EarLay
     return ev;
   },
 });
-/** Held pure tone under everything (an "organ" drone) to test a home note. */
+/** A held guitar note under the example, so the home pitch stays in the band. */
 export const droneLayer = (midi: number): EarLayer => ({
   name: "Drone",
   segments: (_b, bl) => [{ beat: 0, beats: bl, label: noteName(midi) }],
-  sound: (s, at) => [{ kind: "organ", midi, beat: at, beats: s.beats, velocity: 0.85 }],
+  sound: (s, at) => [{ kind: "pluck", midi, beat: at, beats: s.beats, velocity: 0.7, timbre: "warm" }],
 });
 /** Metronome; beat 1 of a 3- or 4-beat bar is accented. */
 export const countLayer = (): EarLayer => ({

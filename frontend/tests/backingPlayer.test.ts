@@ -44,6 +44,14 @@ vi.mock("@/lib/audio/engine", () => ({
   playLead: (_synth: unknown, midi: number) => { leadCalls.push(midi); },
 }));
 
+async function until(cond: () => boolean) {
+  for (let i = 0; i < 50; i++) {
+    if (cond()) return;
+    await new Promise((r) => setTimeout(r, 5));
+  }
+  throw new Error("condition not met");
+}
+
 describe("backing tracks through the theory player", () => {
   beforeEach(() => {
     made.length = 0;
@@ -61,7 +69,8 @@ describe("backing tracks through the theory player", () => {
     for (const [t, cycle] of [[jazz, 0], [reggae, 0], [rock, 1]] as const) {
       made.length = 0;
       void p.play(barSound(t, 0, { bpm: t.bpm, cycle }), () => {});
-      await new Promise((r) => setTimeout(r, 0));
+      const expected = drumBar(t, 0, cycle).length + bassBar(t, 0).length;
+      await until(() => made.reduce((n, m) => n + m.triggerAttackRelease.mock.calls.length, 0) >= expected);
       const calls = made.reduce((n, m) => n + m.triggerAttackRelease.mock.calls.length, 0);
       // Ride ping is silenced (no sine ting); rim/crash play as snare — one trigger each.
       expect(calls, t.id).toBe(drumBar(t, 0, cycle).length + bassBar(t, 0).length);
@@ -80,7 +89,7 @@ describe("backing tracks through the theory player", () => {
       leadCalls.length = 0;
       const { notes } = lickBar(lick, bar, 4);
       void p.play({ ...barSound(t, bar, { bpm: t.bpm }), lead: notes }, () => {});
-      await new Promise((r) => setTimeout(r, 0));
+      await until(() => leadCalls.length === notes.length);
       expect(leadCalls).toEqual(notes.map((n) => n.midi));
       p.stop();
     }

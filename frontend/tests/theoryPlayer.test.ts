@@ -54,6 +54,13 @@ vi.mock("tone", () => {
       constructor() { Object.assign(this, synth()); }
       connect = vi.fn();
     },
+    Distortion: class {
+      constructor() { Object.assign(this, synth()); }
+    },
+    AutoWah: class {
+      wet = { value: 1 };
+      constructor() { Object.assign(this, synth()); }
+    },
     Gain: class {
       gain = {
         value: 1,

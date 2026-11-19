@@ -114,30 +114,43 @@ export function driveFromAmp(tone: LeadTone, amp: AmpKnobs): {
   pre: number;
   distortion: number;
   post: number;
+  /** dB boost at 1.4 kHz, in front of the clipper. Higher Gain, harder breakup. */
+  emphasis: number;
   stage2?: number;
   stage3?: number;
   softClean: boolean;
 } {
   const g = knobUnit(amp.gain);
+  // Post is the makeup after the clipper. It falls as Gain rises so the note stays the same
+  // loudness; the Master knob is what changes volume. Fitted against the cabbed string.
   if (tone === "clean") {
     return {
       pre: 1.2 + g * 2.6,
       distortion: 0.05 + g * 0.32,
-      post: 0.82 - g * 0.28,
+      emphasis: 6 + g * 8,
+      post: 0.821 - g * 0.817 + g * g * 0.459,
       softClean: true,
     };
   }
   if (tone === "blues") {
-    return { pre: 1.6 + g * 4.2, distortion: 0.2 + g * 0.48, post: 0.72 - g * 0.32, softClean: false };
+    return {
+      pre: 1.6 + g * 4.2, distortion: 0.2 + g * 0.48, emphasis: 7 + g * 7,
+      post: 0.583 - g * 0.406 + g * g * 0.212, softClean: false,
+    };
   }
   if (tone === "crunch" || tone === "wah") {
-    return { pre: 2 + g * 5.8, distortion: 0.3 + g * 0.58, post: 0.62 - g * 0.34, softClean: false };
+    return {
+      pre: 2 + g * 5.8, distortion: 0.3 + g * 0.58, emphasis: 8 + g * 6,
+      post: 0.41 - g * 0.242 + g * g * 0.125, softClean: false,
+    };
   }
-  // distortion — triple stack; post keeps level near the other tones after saturation
+  // distortion — triple stack. The dark cab hides a flat gain change, so the extra gain is the
+  // mid push into the clippers. Post stays about flat: loudness does not follow Gain.
   return {
     pre: 4.5 + g * 12,
     distortion: 0.72 + g * 0.28,
-    post: 0.38 - g * 0.08,
+    emphasis: 10 + g * 4,
+    post: 0.324 + g * 0.046 - g * g * 0.029,
     stage2: 0.72 + g * 0.28,
     stage3: 0.62 + g * 0.35,
     softClean: false,

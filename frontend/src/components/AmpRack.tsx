@@ -408,7 +408,7 @@ export function AmpRack({
 
       {knobsRow({})}
       <p className="mt-2 text-xs text-faint">
-        Knobs apply the next time a lick or lead note plays. Use <span className="text-muted">Float amp</span> to keep a knob strip on screen while you scroll.
+        Knobs are saved and used the next time any music plays. Use <span className="text-muted">Float amp</span> to keep a knob strip on screen while you scroll.
       </p>
     </div>
   );

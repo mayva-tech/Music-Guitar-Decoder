@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { AMP_PRESETS, normalizeAmp, normalizeAmpPresets } from "./audio/amp";
+import { rememberBand } from "./audio/band";
 import { normalizeLeadTone } from "./audio/leadTone";
 import type { Arrangement, DetectedMelody, HarmonizeResponse, PracticeSessionRecord, UserPreferences } from "./types";
 
@@ -97,6 +98,12 @@ export const useApp = create<AppState>()(
     },
   ),
 );
+
+rememberBand(useApp.getState().prefs.leadTone, useApp.getState().prefs.amp);
+useApp.subscribe((state, prev) => {
+  if (state.prefs === prev.prefs) return;
+  rememberBand(state.prefs.leadTone, state.prefs.amp);
+});
 
 /** True once the persisted state has been read from localStorage (avoids flashing onboarding). */
 export function useHydrated(): boolean {
