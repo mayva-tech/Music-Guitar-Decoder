@@ -477,13 +477,14 @@ export const TERMS: Record<string, TheoryTerm> = {
   chord: {
     id: "chord", name: "Chord", lane: "chords",
     short: "Three or more notes played together.",
-    body: "Build a chord by stacking every other note of the scale: the 1st, 3rd and 5th. The 3rd sets the mood. Four frets above the root makes it major and happy, three frets makes it minor and sad. Adding the 7th gives colour. A power chord keeps only the root and the 5th.",
-    guitar: "Every chord shape is one of these stacks spread across the strings. The dots show R, 3, 5 and 7.",
-    glossaryExample: "C = C E G", relates: ["interval", "scale", "progression", "harmony"], tour: [0, 1, 2],
-    narration: "Stack notes from the scale, skipping one each time, and you get a chord. The third decides the mood. C major sounds happy. C minor sounds sad. The power chord has no third at all, so it just sounds strong.",
+    body: "Build a chord by stacking every other note of the scale: the 1st, 3rd and 5th. The 3rd sets the mood. Four frets above the root makes it major and happy, three frets makes it minor and sad. Lower the 5th as well and the chord is diminished and tense. Adding the 7th gives colour. A power chord keeps only the root and the 5th.",
+    guitar: "Every chord shape is one of these stacks spread across the strings. The dots show R, 3, 5 and 7. A diminished chord shows R, ♭3 and ♭5.",
+    glossaryExample: "C = C E G", relates: ["interval", "scale", "progression", "harmony"], tour: [0, 1, 2, 3],
+    narration: "Stack notes from the scale, skipping one each time, and you get a chord. The third decides the mood. C major sounds happy. C minor sounds sad. Lower the fifth too and C diminished sounds tense. The power chord has no third at all, so it just sounds strong.",
     examples: [
       fretExample("C major", "R, 3 and 5. The 3rd is 4 frets above the root: happy.", [dot(5, 3, "root", "R"), dot(4, 2, "third", "3"), dot(3, 0, "", "5"), dot(2, 1, "root", "R"), dot(1, 0, "third", "3")], CHORD_SCRIPT, 92, { muted: [6], legend: "chord" }),
       fretExample("C minor", "Lower the 3rd by one fret and the chord turns sad.", [dot(5, 3, "root", "R"), dot(4, 5, "", "5"), dot(3, 5, "root", "R"), dot(2, 4, "third", "♭3"), dot(1, 3, "", "5")], CHORD_SCRIPT, 92, { muted: [6], legend: "chord" }),
+      fretExample("C diminished", "Lower the 3rd and the 5th. Tense — it wants to resolve.", [dot(5, 3, "root", "R"), dot(4, 4, "", "♭5"), dot(3, 5, "root", "R"), dot(2, 4, "third", "♭3")], [[[0, 1, 2, 3], 2], [0, 0.5], [1, 0.5], [2, 0.5], [3, 2]], 92, { muted: [6, 1], legend: "chord" }),
       fretExample("C5 power chord", "Root and 5th only. No 3rd, so neither happy nor sad.", [dot(5, 3, "root", "R"), dot(4, 5, "", "5"), dot(3, 5, "root", "R")], [[[0, 1, 2], 2], [0, 0.5], [1, 0.5], [2, 2]], 92, { muted: [6, 2, 1], legend: "chord" }),
       fretExample("C7", "Add the ♭7. Bluesy, and it wants to move.", [dot(5, 3, "root", "R"), dot(4, 2, "third", "3"), dot(3, 3, "seventh", "♭7"), dot(2, 1, "root", "R"), dot(1, 0, "third", "3")], CHORD_SCRIPT, 92, { muted: [6], legend: "chord" }),
       fretExample("Cmaj7", "Add the major 7th. Soft and dreamy.", [dot(5, 3, "root", "R"), dot(4, 2, "third", "3"), dot(3, 0, "", "5"), dot(2, 0, "seventh", "7"), dot(1, 0, "third", "3")], CHORD_SCRIPT, 92, { muted: [6], legend: "chord" }),

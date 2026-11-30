@@ -16,10 +16,12 @@ describe("building-chords lesson", () => {
     expect(lesson!.detailHref).toBe("/progress/building-chords");
     expect(lesson!.body.length).toBeGreaterThanOrEqual(2);
     expect(lesson!.body[0]).toMatch(/home note/i);
-    expect(lesson!.body[1]).toMatch(/C major|D major|full guide/i);
+    expect(lesson!.body[1]).toMatch(/minor/i);
+    expect(lesson!.body[1]).toMatch(/diminished/i);
+    expect(lesson!.body.join(" ")).toMatch(/C major/);
     expect(lesson!.diagrams).toBeUndefined();
     expect(lesson!.quickRef!.map((r) => r.principle)).toEqual([
-      "Home note", "Scale", "Chord", "Power chord",
+      "Home note", "Scale", "Major", "Minor", "Diminished", "Power chord",
     ]);
   });
 
@@ -64,10 +66,11 @@ describe("chord recipe diagram data", () => {
     expect(CHROMATIC_FROM_C[12]).toBe("C");
   });
 
-  it("places major, minor, power and seventh tones on the correct frets", () => {
+  it("places major, minor, diminished, power and seventh tones on the correct frets", () => {
     const steps = (symbol: string) => CHORD_RECIPES.find((r) => r.symbol === symbol)!.tones.map((t) => [t.step, t.label]);
     expect(steps("C")).toEqual([[0, "R"], [4, "3"], [7, "5"]]);
     expect(steps("Cm")).toEqual([[0, "R"], [3, "b3"], [7, "5"]]);
+    expect(steps("Cdim")).toEqual([[0, "R"], [3, "b3"], [6, "b5"]]);
     expect(steps("C5")).toEqual([[0, "R"], [7, "5"], [12, "R"]]);
     expect(steps("C7")).toEqual([[0, "R"], [4, "3"], [7, "5"], [10, "b7"]]);
   });

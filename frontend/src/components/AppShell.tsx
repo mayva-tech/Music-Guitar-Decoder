@@ -17,6 +17,7 @@ export const NAV = [
   { href: "/learn/any-key", label: "Solo in any key", short: "Any key", Icon: IconGuitar },
   { href: "/learn/greats", label: "Guitar greats", short: "Greats", Icon: IconGuitar },
   { href: "/learn/backing", label: "Backing tracks", short: "Backing", Icon: IconDrum },
+  { href: "/learn/keys", label: "Keys", short: "Keys", Icon: IconGuitar },
   { href: "/learn/find", label: "Find", short: "Find", Icon: IconLibrary },
   { href: "/learn/by-ear", label: "Play by ear", short: "By ear", Icon: IconMic },
   { href: "/riffs", label: "Riff practice", short: "Riffs", Icon: IconRiff },
@@ -42,6 +43,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           !path.startsWith("/learn/any-key") &&
           !path.startsWith("/learn/greats") &&
           !path.startsWith("/learn/backing") &&
+          !path.startsWith("/learn/keys") &&
           !path.startsWith("/learn/find"))
       );
     }

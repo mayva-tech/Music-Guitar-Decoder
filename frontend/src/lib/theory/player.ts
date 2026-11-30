@@ -8,6 +8,7 @@ import {
 import { buildGuitarAmp, ensureSavedBand, mountBass, savedBand } from "@/lib/audio/band";
 import { getEngine, loadTone, playLead } from "@/lib/audio/engine";
 import { mountAcousticHit, type AcousticHit } from "@/lib/audio/acousticDrums";
+import { mountCleanPluck } from "@/lib/audio/cleanPluck";
 import { mountStrings, type LeadSynth, type PolyVoice } from "@/lib/audio/electricStrings";
 import { type LeadTone } from "@/lib/audio/leadTone";
 import { articulation, palmMuteGate, withPalmMute } from "@/lib/audio/timeline";
@@ -161,19 +162,21 @@ function buildKit(Tone: ToneMod): Kit {
     return lp;
   };
 
-  let pluckNormal: PolyVoice;
+  // Clean / normal = Guitar Practice Karplus–Strong; bright/warm keep the electric model.
+  const cleanDest = color(5000, 2);
+  const brightDest = color(5600, 5);
+  const warmDest = color(3200, -2);
+  let pluckNormal: PolyVoice =
+    mountCleanPluck(Tone, cleanDest, { release: 0.3 }) ??
+    (strings
+      ? strings.poly(cleanDest, { release: 0.3 })
+      : new Tone.PolySynth({ voice: Tone.MonoSynth, options: TONES.melodyG, maxPolyphony: 16 }).connect(cleanDest));
   let pluckBright: PolyVoice;
   let pluckWarm: PolyVoice;
   if (strings) {
-    pluckNormal = strings.poly(color(5000, 2), { release: 0.3 });
-    pluckBright = strings.poly(color(5600, 5), { release: 0.3 });
-    pluckWarm = strings.poly(color(3200, -2), { release: 0.3 });
+    pluckBright = strings.poly(brightDest, { release: 0.3 });
+    pluckWarm = strings.poly(warmDest, { release: 0.3 });
   } else {
-    pluckNormal = new Tone.PolySynth({
-      voice: Tone.MonoSynth,
-      options: TONES.melodyG,
-      maxPolyphony: 16,
-    }).connect(color(5000, 2));
     pluckBright = new Tone.PolySynth({
       voice: Tone.MonoSynth,
       options: {
@@ -181,12 +184,12 @@ function buildKit(Tone: ToneMod): Kit {
         filterEnvelope: { ...TONES.melodyG.filterEnvelope, baseFrequency: 560, octaves: 2.7 },
       },
       maxPolyphony: 12,
-    }).connect(color(5600, 5));
+    }).connect(brightDest);
     pluckWarm = new Tone.PolySynth({
       voice: Tone.MonoSynth,
       options: TONES.melodyLow,
       maxPolyphony: 12,
-    }).connect(color(3200, -2));
+    }).connect(warmDest);
   }
   // Guitar plucks quieter than bass so the root line reads clearly.
   pluckNormal.volume.value = -8;
@@ -335,7 +338,7 @@ function pluckFor(kit: Kit, timbre?: Timbre) {
 }
 
 /** Bump when kit levels / voices change so a live session rebuilds. */
-const KIT_GEN = 12;
+const KIT_GEN = 13;
 
 class TheoryPlayerImpl implements TheoryPlayer {
   private kit: Kit | null = null;

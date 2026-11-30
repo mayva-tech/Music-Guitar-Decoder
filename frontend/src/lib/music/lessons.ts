@@ -50,12 +50,15 @@ export const LESSONS: Lesson[] = [
     detailHref: "/progress/building-chords",
     body: [
       "Your tune’s home note names the key. That key has a seven-note scale. Stack notes 1 · 3 · 5 to make a chord — do it on every scale step and you get the whole family.",
-      "Open the full guide for clear C major, D major, and G major examples: scale ladders, home-chord build, every derived chord, and the power chords (C5, G5…) you can slide as one shape.",
+      "Some of those chords are major, some are minor (the 3rd is one fret lower), and one is diminished (the 3rd and the 5th are both one fret lower). Power chords (C5, G5…) drop the 3rd and slide as one shape.",
+      "Open the full guide for C major, D major, and G major: scale ladders, the home chord, every minor and diminished chord, and the power chords.",
     ],
     quickRef: [
       { principle: "Home note", rule: "The note the tune ends or rests on" },
       { principle: "Scale", rule: "Seven notes that belong in the key" },
-      { principle: "Chord", rule: "Notes 1 · 3 · 5 from any scale step" },
+      { principle: "Major", rule: "1 · 3 · 5 — the 3rd is 4 frets up" },
+      { principle: "Minor", rule: "1 · ♭3 · 5 — the 3rd is 3 frets up" },
+      { principle: "Diminished", rule: "1 · ♭3 · ♭5 — 3rd and 5th both lowered" },
       { principle: "Power chord", rule: "Just root + 5th — one shape to slide" },
     ],
   },

@@ -29,6 +29,14 @@ export const CHORD_RECIPES: ChordRecipe[] = [
     ],
   },
   {
+    name: "Diminished", symbol: "Cdim", recipe: "R +3 +3 · tense",
+    tones: [
+      { step: 0, label: "R", kind: "structure" },
+      { step: 3, label: "b3", kind: "third" },
+      { step: 6, label: "b5", kind: "structure" },
+    ],
+  },
+  {
     name: "Power", symbol: "C5", recipe: "R +7 · neutral",
     tones: [
       { step: 0, label: "R", kind: "structure" },

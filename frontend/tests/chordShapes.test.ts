@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chordToneNames, shapeForChord, shapesForChord, shapeToHighlights } from "@/lib/music/chordShapes";
+import { STANDARD_TUNING } from "@/lib/music/guitar";
 import { relatedScaleChords } from "@/lib/music/scaleFretmap";
 
 describe("chordShapes", () => {
@@ -49,6 +50,20 @@ describe("chordShapes", () => {
       expect(list.length).toBeGreaterThanOrEqual(1);
       expect(list[0]!.shape.frets).toHaveLength(6);
       expect(list[0]!.shape.fingers).toHaveLength(6);
+    }
+  });
+
+  it("builds minor and diminished shapes whose notes are the chord", () => {
+    const pcs = (name: string, quality: "min" | "dim") => {
+      const shape = shapeForChord(name, quality);
+      return [...new Set(shape.frets.flatMap((f, i) => (f == null ? [] : [(STANDARD_TUNING[6 - i]! + f) % 12])))].sort((a, b) => a - b);
+    };
+    const root = (name: string) => ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"].indexOf(name);
+    for (const name of ["C", "D", "E", "F#", "A", "B"]) {
+      const r = root(name);
+      expect(pcs(name, "min"), `${name}m`).toEqual([0, 3, 7].map((i) => (r + i) % 12).sort((a, b) => a - b));
+      expect(pcs(name, "dim"), `${name}dim`).toEqual([0, 3, 6].map((i) => (r + i) % 12).sort((a, b) => a - b));
+      expect(shapesForChord(name, "dim").length).toBeGreaterThan(1);
     }
   });
 

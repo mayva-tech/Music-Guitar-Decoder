@@ -51,6 +51,8 @@ interface Props {
    * strings stay on screen under the amp strip.
    */
   dense?: boolean;
+  /** When set, scale-note dots are clickable (tap to hear / select). */
+  onNoteClick?: (cell: FretmapCell) => void;
 }
 
 const BOX_DIM = 0.16;
@@ -93,6 +95,7 @@ export function ScaleFretmapNeck({
   litNotes,
   fretWindow,
   dense = false,
+  onNoteClick,
 }: Props) {
   const uid = useId().replace(/:/g, "");
   const frets = MAX_FRET;
@@ -192,13 +195,15 @@ export function ScaleFretmapNeck({
     ? "Guitar fretboard with chord finger placement"
     : lickNotes
       ? "Guitar fretboard showing a lick"
-      : "Guitar fretboard with scale notes highlighted";
+      : onNoteClick
+        ? "Guitar fretboard with scale notes — tap a note to hear it"
+        : "Guitar fretboard with scale notes highlighted";
 
   const fluid = !!crop || dense;
 
   return (
     <svg
-      role="img"
+      role={onNoteClick ? "group" : "img"}
       aria-label={label}
       viewBox={viewBox}
       {...(fluid ? {} : { width: lay.width, height: lay.height + pad })}
@@ -284,6 +289,7 @@ export function ScaleFretmapNeck({
           const p = at(cell.string, cell.fret);
           const { fill, ink } = noteMarkerColors(cell.name);
           const inside = !inBox || inBox.has(`${cell.string}:${cell.fret}`);
+          const clickable = !!onNoteClick;
           return (
             <g
               key={`${cell.string}-${cell.fret}`}
@@ -293,10 +299,22 @@ export function ScaleFretmapNeck({
               data-in-box={inBox ? String(inside) : undefined}
               data-pos={inBox ? `${cell.string}:${cell.fret}` : undefined}
               opacity={inBox && !inside ? BOX_DIM : undefined}
+              className={clickable ? "cursor-pointer" : undefined}
+              role={clickable ? "button" : undefined}
+              tabIndex={clickable ? 0 : undefined}
+              aria-label={clickable ? `${cell.name}, string ${cell.string}, fret ${cell.fret}` : undefined}
+              onClick={clickable ? () => onNoteClick(cell) : undefined}
+              onKeyDown={clickable ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onNoteClick(cell);
+                }
+              } : undefined}
             >
               <circle r={noteR} fill={fill} />
               <text textAnchor="middle" dominantBaseline="central"
-                fontSize={noteFs(cell.name)} fontWeight="800" fill={ink}>
+                fontSize={noteFs(cell.name)} fontWeight="800" fill={ink}
+                style={clickable ? { pointerEvents: "none" } : undefined}>
                 {cell.name}
               </text>
             </g>

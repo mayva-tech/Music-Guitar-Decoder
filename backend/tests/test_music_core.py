@@ -136,7 +136,7 @@ def test_tab_two_digit_frets_eighths_and_rests():
 
 # Chords
 def test_chord_shapes_sound_their_chord():
-    for sym in ["C", "D", "E", "F", "G", "A", "Am", "Em", "Dm", "Bm", "Bb", "Eb", "F#m", "Ab", "C#m", "G7", "B7"]:
+    for sym in ["C", "D", "E", "F", "G", "A", "Am", "Em", "Dm", "Bm", "Bb", "Eb", "F#m", "Ab", "C#m", "G7", "B7", "Bdim", "Edim", "F#dim"]:
         ch = parse_chord(sym)
         shape = full_chord_shape(ch)
         pcs = {m % 12 for m in shape.midis()}

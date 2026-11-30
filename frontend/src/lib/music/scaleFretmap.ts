@@ -61,8 +61,17 @@ export function buildFretmap(
   mode: ScaleMode,
   maxFret = MAX_FRET,
 ): FretmapCell[] {
-  const tonic = rootPc(root);
-  const pcs = scaleKindPcs(tonic, mode);
+  return buildFretmapPc(rootPc(root), mode, false, maxFret);
+}
+
+/** Same as {@link buildFretmap}, but any tonic pitch class (for all 12 keys). */
+export function buildFretmapPc(
+  tonicPc: number,
+  mode: ScaleMode,
+  preferFlats = false,
+  maxFret = MAX_FRET,
+): FretmapCell[] {
+  const pcs = scaleKindPcs(((tonicPc % 12) + 12) % 12, mode);
   const cells: FretmapCell[] = [];
   for (const s of FRETMAP_STRINGS) {
     for (let fret = 0; fret <= maxFret; fret++) {
@@ -73,7 +82,7 @@ export function buildFretmap(
         string: s,
         fret,
         midi,
-        name: pitchClassName(midi),
+        name: pitchClassName(midi, preferFlats),
         stringLabel: STRING_LABELS[s]!,
         degree,
         inScale: degree >= 0,
@@ -157,11 +166,17 @@ const NOTE_INK_DARK = "#1a1b1e";
 const NOTE_INK_LIGHT = "#f4f1ea";
 
 /** Solid circle colors for a pitch-class label (e.g. "C", "F#"). */
+const FLAT_TO_SHARP: Record<string, string> = {
+  Db: "C#", Eb: "D#", Gb: "F#", Ab: "G#", Bb: "A#",
+  "D♭": "C#", "E♭": "D#", "G♭": "F#", "A♭": "G#", "B♭": "A#",
+};
+
 export function noteMarkerColors(name: string): { fill: string; ink: string } {
-  const fill = NOTE_FILL[name] ?? "#e9ddc3";
+  const key = FLAT_TO_SHARP[name] ?? name;
+  const fill = NOTE_FILL[key] ?? "#e9ddc3";
   // Light fills get dark text; deeper fills get light text.
   const light = new Set(["C", "C#", "D", "D#", "E", "F#", "G", "G#", "B", "A#"]);
-  return { fill, ink: light.has(name) ? NOTE_INK_DARK : NOTE_INK_LIGHT };
+  return { fill, ink: light.has(key) ? NOTE_INK_DARK : NOTE_INK_LIGHT };
 }
 
 export type ChordQuality = "maj" | "min" | "dim" | "aug" | "5";

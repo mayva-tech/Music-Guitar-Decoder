@@ -20,22 +20,22 @@ from .transcription import key_candidates_for
 # roman -> (interval from tonic, quality, functional group)
 DEGREES_MAJOR = {
     "I": (0, "maj", "T"), "ii": (2, "min", "S"), "iii": (4, "min", "T"), "IV": (5, "maj", "S"),
-    "V": (7, "maj", "D"), "vi": (9, "min", "T"), "bVII": (10, "maj", "S"),
+    "V": (7, "maj", "D"), "vi": (9, "min", "T"), "vii°": (11, "dim", "D"), "bVII": (10, "maj", "S"),
 }
 DEGREES_MINOR = {
-    "i": (0, "min", "T"), "bIII": (3, "maj", "T"), "iv": (5, "min", "S"), "v": (7, "min", "D"),
-    "V": (7, "maj", "D"), "bVI": (8, "maj", "S"), "bVII": (10, "maj", "S"),
+    "i": (0, "min", "T"), "ii°": (2, "dim", "S"), "bIII": (3, "maj", "T"), "iv": (5, "min", "S"),
+    "v": (7, "min", "D"), "V": (7, "maj", "D"), "bVI": (8, "maj", "S"), "bVII": (10, "maj", "S"),
 }
 PALETTES = {
     "major": {
         "simple": ["I", "IV", "V"],
         "rock": ["I", "IV", "V", "bVII", "vi"],
-        "alternative": ["I", "ii", "iii", "IV", "V", "vi"],
+        "alternative": ["I", "ii", "iii", "IV", "V", "vi", "vii°"],
     },
     "minor": {
         "simple": ["i", "iv", "V"],
         "rock": ["i", "bIII", "iv", "v", "bVI", "bVII"],
-        "alternative": ["i", "bIII", "iv", "V", "bVI", "bVII"],
+        "alternative": ["i", "ii°", "bIII", "iv", "V", "bVI", "bVII"],
     },
 }
 FUNCTION_TEXT = {
@@ -43,6 +43,7 @@ FUNCTION_TEXT = {
     "IV": "Moving away — adds lift", "iv": "Moving away — moody lift", "ii": "Moving away — soft lift",
     "V": "Tension — wants to go home", "v": "Gentle tension",
     "vi": "Home's sad cousin", "iii": "Gentle color", "bVII": "Classic rock color",
+    "vii°": "Diminished — tense, wants to go home", "ii°": "Diminished — a tense step away",
     "bIII": "Big rock sound", "bVI": "Big dramatic sound",
 }
 _FLOW = {  # functional group transitions
@@ -54,7 +55,7 @@ _SPECIAL = {("bVII", "I"): 0.2, ("bVII", "IV"): 0.1, ("IV", "I"): 0.08, ("V", "v
 
 DESCRIPTIONS = {
     "simple": ("Simple", "Three friendly chords — home, away and tension. The easiest to hear and play."),
-    "alternative": ("Alternative", "A different mood: minor chords and quicker changes where they fit the tune."),
+    "alternative": ("Alternative", "A different mood: minor and diminished chords, and quicker changes where they fit the tune."),
 }
 GENRE_DESCRIPTIONS = {
     "rock": "Power chords with classic-rock moves like the ♭VII. The backing band chugs them in eighth notes.",

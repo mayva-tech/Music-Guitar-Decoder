@@ -58,7 +58,6 @@ describe("chords", () => {
   it("every chord shape sounds the chord's notes", () => {
     const keys = ["C", "G", "D", "A", "E", "F", "Am", "Em", "Dm", "Bb", "F#m"];
     for (const k of keys) for (const c of keyChords(K(k))) {
-      if (c.quality === "dim") continue;
       expect(pcsOfShape(chordShape(c)), `${k}: ${c.symbol}`).toEqual([...chordPcs(c)].sort((a, b) => a - b));
     }
     for (const n of ["I7", "II7", "V7"]) {

@@ -31,7 +31,7 @@ export function SongDetail({ picked }: { picked: Picked }) {
   const key = picked.kind === "songbook" ? picked.song.key : picked.key;
   const title = picked.song.title;
   const songId = picked.kind === "songbook" ? picked.song.id : picked.song.id;
-  const chords = useMemo(() => (picked.kind === "songbook" ? songChords(picked.song) : key ? keyChords(key).filter((c) => c.common) : []), [picked, key]);
+  const chords = useMemo(() => (picked.kind === "songbook" ? songChords(picked.song) : key ? keyChords(key) : []), [picked, key]);
 
   useEffect(() => { setFocus(chords[0] ?? null); setShowNeck(false); stop(); }, [songId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => () => stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -178,7 +178,7 @@ export function SongDetail({ picked }: { picked: Picked }) {
           {/* ------------------------------------------------ shapes */}
           <section className="rounded-2xl border border-line p-4 md:p-5" aria-labelledby="song-shapes-title" data-testid="song-shapes">
             <h3 id="song-shapes-title" className="text-lg font-bold">Chord shapes</h3>
-            <p className="text-sm text-muted">Tap a chord to hear it.</p>
+            <p className="text-sm text-muted">Tap a chord to hear it. Shapes include the minor chords and the diminished chord, not only the ones most songs use.</p>
             <ul className="mt-3 flex flex-wrap gap-3">
               {chords.map((c) => (
                 <li key={c.symbol}>

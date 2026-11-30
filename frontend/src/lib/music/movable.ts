@@ -341,6 +341,7 @@ export const QUALITY_SUFFIX: Partial<Record<ChordQuality, string>> = {
 export const PICK_QUALITIES: { id: ChordQuality; label: string }[] = [
   { id: "maj", label: "major" },
   { id: "min", label: "minor" },
+  { id: "dim", label: "diminished" },
   { id: "7", label: "7" },
   { id: "m7", label: "m7" },
   { id: "maj7", label: "maj7" },
@@ -360,6 +361,7 @@ export function familyOf(quality: ChordQuality): Family {
 export const SUGGEST: Partial<Record<ChordQuality, { ids: string[]; why: string; extra?: number[] }>> = {
   maj: { ids: ["major-pent", "ionian", "lydian"], why: "Major pentatonic is safe; the major scale adds the 4 and 7 for colour." },
   min: { ids: ["minor-pent", "minor-add9", "aeolian", "dorian"], why: "Minor pentatonic is safe; add the 2, then choose ♭6 (darker) or 6 (brighter)." },
+  dim: { ids: ["minor-pent", "aeolian"], why: "Land on the root, ♭3 and ♭5. Minor pentatonic is close; the ♭5 is what makes the chord diminished.", extra: [6] },
   "7": { ids: ["mixolydian", "dom7-arp", "major-blues"], why: "Mixolydian holds every chord tone, including the ♭7; major blues adds grit." },
   m7: { ids: ["dorian", "minor-pent", "m7-arp"], why: "Dorian is the classic m7 sound; minor pentatonic always works." },
   maj7: { ids: ["ionian", "lydian", "maj7-arp"], why: "Use the major scale or Lydian; the 7 is a chord tone here, so lean on it." },
@@ -368,7 +370,7 @@ export const SUGGEST: Partial<Record<ChordQuality, { ids: string[]; why: string;
 
 /** Scale intervals (above the chord root) for passing notes over a chord on its own. */
 export function chordScale(quality: ChordQuality): number[] {
-  if (quality === "m7b5") return [0, 1, 3, 5, 6, 8, 10];
+  if (quality === "dim" || quality === "m7b5") return [0, 1, 3, 5, 6, 8, 10];
   const id = SUGGEST[quality]?.ids.find((i) => VARIATIONS_BY_ID[i]?.intervals.length === 7) ?? (familyOf(quality) === "minor" ? "aeolian" : "ionian");
   return VARIATIONS_BY_ID[id]!.intervals;
 }

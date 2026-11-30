@@ -16,7 +16,6 @@ import { cancelEnglishSpeech, speakEnglish } from "@/lib/tts/speakEnglish";
 
 function guideSpeakText(g: KeyGuide): string {
   const chordLine = g.chords
-    .filter((c) => ["I", "IV", "V", "vi"].includes(c.roman))
     .map((c) => `${c.roman} ${c.name}: ${c.notes.join(" ")}`)
     .join(". ");
   const powerLine = g.powerChords.map((p) => p.symbol).join(", ");
@@ -66,7 +65,7 @@ export default function BuildingChordsPage() {
 
       <PageTitle
         title="From tune to chords"
-        lead="Pick a key, see its scale, build the home chord, then list every chord and power chord you get. Same idea in C, D, or G."
+        lead="Pick a key, see its scale, build the home chord, then list every major, minor, diminished and power chord you get. Same idea in C, D, or G."
       >
         <div className="flex flex-wrap gap-2">
           <button
@@ -97,7 +96,7 @@ export default function BuildingChordsPage() {
           <li>Your tune has a <strong className="text-ink">home note</strong> — that names the key (C → C major).</li>
           <li>A <strong className="text-ink">scale</strong> is the seven notes that belong in that key.</li>
           <li>A <strong className="text-ink">chord</strong> is three of those notes: take 1, skip, take, skip, take (1 · 3 · 5).</li>
-          <li>Do that on every scale step and you get the <strong className="text-ink">chord family</strong>. Rock often keeps just root + 5th = <strong className="text-ink">power chords</strong>.</li>
+          <li>Do that on every scale step and you get the <strong className="text-ink">chord family</strong>: major, minor, and one diminished chord. Rock often keeps just root + 5th = <strong className="text-ink">power chords</strong>.</li>
         </ol>
       </section>
 

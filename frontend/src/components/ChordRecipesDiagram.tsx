@@ -10,7 +10,7 @@ const HEADER_H = 28;
 const ROW_H = 44;
 const FOOTER_H = 36;
 
-/** Chromatic “Building Chords” grid: major / minor / power / seventh recipes from a root. */
+/** Chromatic “Building Chords” grid: major, minor, diminished, power and seventh recipes from a root. */
 export function ChordRecipesDiagram({ className }: { className?: string }) {
   const gridW = CHROMATIC_FROM_C.length * CELL;
   const width = PAD_X * 2 + LABEL_W + gridW;
@@ -22,7 +22,7 @@ export function ChordRecipesDiagram({ className }: { className?: string }) {
         viewBox={`0 0 ${width} ${height}`}
         width="100%"
         role="img"
-        aria-label="Building chords: major, minor, power and seventh recipes on a chromatic fret grid from C"
+        aria-label="Building chords: major, minor, diminished, power and seventh recipes on a chromatic fret grid from C"
         className="max-w-full overflow-hidden rounded-2xl bg-tolex"
       >
         <title>Building Chords</title>

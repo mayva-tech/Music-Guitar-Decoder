@@ -115,6 +115,14 @@ function powerOn5(rootPc: number, minFret: number): ChordShape {
   return { frets: [null, f5, f5 + 2, f5 + 2, null, null], fingers: [null, 1, 3, 4, null, null] };
 }
 
+/** Diminished triad, root on the low E string: root, ♭5, root, ♭3. */
+function dimOn6(rootPc: number, minFret: number): ChordShape {
+  const r = fretOn(6, rootPc, minFret);
+  if (r === 0) return { frets: [0, 1, 2, 0, null, null], fingers: [0, 1, 3, 0, null, null] };
+  return { frets: [r, r + 1, r + 2, r, null, null], fingers: [1, 2, 4, 1, null, null] };
+}
+
+/** Diminished triad, root on the A string. */
 function dimAt(rootPc: number, minFret: number): ChordShape {
   const r = fretOn(5, rootPc, Math.max(1, minFret));
   return { frets: [null, r, r + 1, r + 2, r + 1, null], fingers: [null, 1, 2, 4, 3, null] };
@@ -174,6 +182,7 @@ export function shapesForChord(rootName: string, quality: ChordQuality): ChordVo
   }
 
   if (quality === "dim") {
+    candidates.push(...collectOctaves((m) => dimOn6(rootPc, m), 0));
     candidates.push(...collectOctaves((m) => dimAt(rootPc, m), 1));
     return finalize(candidates);
   }

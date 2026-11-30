@@ -1,6 +1,8 @@
 "use client";
 
+import { ChordDiagram } from "@/components/ChordDiagram";
 import { qualityLabel } from "@/components/keyGuide/ChordBuildDemo";
+import { shapeForChord } from "@/lib/music/chordShapes";
 import type { KeyGuide } from "@/lib/music/keyGuides";
 
 /** All seven chords in the key, plus the power-chord shortlist. */
@@ -10,16 +12,16 @@ export function KeyFamilyBoard({ guide }: { guide: KeyGuide }) {
       <section className="rounded-2xl bg-tolex p-4">
         <h3 className="text-sm font-semibold text-ink">Chords from {guide.name}</h3>
         <p className="mt-1 text-sm text-muted">
-          Start with the big three: <strong className="text-ink">I, IV, V</strong> (home, away, tension). Add{" "}
-          <strong className="text-ink">vi</strong> when you want a sadder colour.
+          <strong className="text-ink">I, IV and V</strong> are major. <strong className="text-ink">ii, iii and vi</strong> are
+          minor — the 3rd sits one fret lower. <strong className="text-ink">vii°</strong> is diminished — the 3rd and the 5th
+          are both one fret lower.
         </p>
         <ul className="mt-3 grid gap-2 sm:grid-cols-2">
           {guide.chords.map((c) => {
-            const highlight = c.roman === "I" || c.roman === "IV" || c.roman === "V" || c.roman === "vi";
             return (
               <li
                 key={c.roman}
-                className={`rounded-xl px-3 py-2.5 ${highlight ? "bg-panel ring-1 ring-maple/50" : "bg-panel/40 ring-1 ring-line/40"}`}
+                className="rounded-xl bg-panel px-3 py-2.5 ring-1 ring-maple/50"
                 data-testid={`chord-card-${guide.id}-${c.name}`}
               >
                 <div className="flex items-baseline justify-between gap-2">
@@ -35,6 +37,27 @@ export function KeyFamilyBoard({ guide }: { guide: KeyGuide }) {
               </li>
             );
           })}
+        </ul>
+      </section>
+
+      <section className="rounded-2xl bg-tolex p-4" data-testid={`minor-dim-shapes-${guide.id}`}>
+        <h3 className="text-sm font-semibold text-ink">Minor and diminished shapes</h3>
+        <p className="mt-1 text-sm text-muted">
+          Minor keeps the 5th and lowers the 3rd. Diminished lowers the 3rd and the 5th. Same idea in every key — move the shape to the root.
+        </p>
+        <ul className="mt-3 flex flex-wrap gap-3" aria-label={`Minor and diminished chords in ${guide.name}`}>
+          {guide.chords
+            .filter((c) => c.quality === "minor" || c.quality === "dim")
+            .map((c) => (
+              <li key={c.name} data-testid={`shape-${guide.id}-${c.name}`}>
+                <ChordDiagram
+                  name={c.name}
+                  diagram={shapeForChord(c.notes[0]!, c.quality === "minor" ? "min" : "dim")}
+                  notes={c.notes}
+                  size={0.85}
+                />
+              </li>
+            ))}
         </ul>
       </section>
 

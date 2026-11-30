@@ -5,6 +5,7 @@ import type { Articulation, Schedule, TrackName, TrackToggles } from "./timeline
 import { midiToFreq } from "../music/theory";
 import { mountAcousticHit, type AcousticHit } from "./acousticDrums";
 import { buildGuitarAmp, ensureSavedBand, mountBass, savedBand } from "./band";
+import { mountCleanPluck } from "./cleanPluck";
 import { mountStrings, type LeadSynth, type PolyVoice } from "./electricStrings";
 import { isBassStringMidi, TONES, warmToneKind, type WarmToneKind } from "./guitarTone";
 
@@ -81,11 +82,16 @@ function buildVoices(Tone: ToneModule, ch: Record<TrackName, InstanceType<T["Cha
   // Track channels are mute switches into the shared amp. Level sits on the voice.
   const melody = poly(ch.melody, TONES.melody, 48, -4, 0.5);
   const melodyLow = poly(ch.melody, TONES.melodyLow, 32, -4, 0.5);
-  const melodyG = poly(ch.melody, TONES.melodyG, 48, -4, 0.5);
+  // Clean guitar (*G) = Guitar Practice Karplus–Strong pluck.
+  const melodyG =
+    mountCleanPluck(Tone, ch.melody, { db: -4, release: 0.5 }) ??
+    poly(ch.melody, TONES.melodyG, 48, -4, 0.5);
 
   const solo = poly(ch.solo, TONES.solo, 48, -4, 0.3);
   const soloLow = poly(ch.solo, TONES.soloLow, 32, -4, 0.3);
-  const soloG = poly(ch.solo, TONES.soloG, 48, -4, 0.3);
+  const soloG =
+    mountCleanPluck(Tone, ch.solo, { db: -4, release: 0.3 }) ??
+    poly(ch.solo, TONES.soloG, 48, -4, 0.3);
 
   const lead = mono(ch.lead, TONES.lead, -4);
   const leadLow = mono(ch.lead, TONES.leadLow, -4);
